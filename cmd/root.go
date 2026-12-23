@@ -4,10 +4,8 @@ Copyright © 2023 David Aparicio david.aparicio@free.fr
 package cmd
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"syscall"
 	"time"
 
 	"github.com/davidaparicio/cuc/internal"
@@ -103,21 +101,8 @@ func initConfig() {
 	}
 	l, err := zap.NewProduction(zapOptions...)
 	if err != nil {
-		fmt.Println("Error during setting the Uber Zap logging")
+		fmt.Fprintln(os.Stderr, "Error during setting the Uber Zap logging: "+err.Error())
+		l = zap.NewNop()
 	}
-	defer func() { // flushes buffer, if any
-		err := logger.Sync()
-		// NOTE: we use syscall.EBADF to check if the error is specifically related to a bad file descriptor,
-		// which should be the case for if the stderr is a TTY.
-		// https://github.com/uber-go/zap/issues/880#issuecomment-906074498
-		// https://github.com/uber-go/zap/issues/991#issuecomment-1485659915
-		if err != nil && (!errors.Is(err, syscall.EBADF) && !errors.Is(err, syscall.ENOTTY)) {
-			fmt.Println("Error during flushing all logger buffers (l.Sync()): " + err.Error())
-		}
-	}()
-	// L returns the global Logger, which can be reconfigured with ReplaceGlobals.
-	// It's safe for concurrent use.
-	undo := zap.ReplaceGlobals(l)
-	logger = zap.L()
-	undo()
+	logger = l
 }
