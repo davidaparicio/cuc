@@ -8,6 +8,7 @@ on:
     types: [opened, synchronize, reopened]
   schedule:
     - cron: '10 12 * * 2'
+  workflow_dispatch: # manual runs, from the Actions tab
 
 permissions:
   contents: read

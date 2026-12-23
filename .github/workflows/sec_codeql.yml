@@ -19,6 +19,7 @@ on:
     branches: [ "main" ]
   schedule:
     - cron: '41 2 * * 4'
+  workflow_dispatch: # manual runs, from the Actions tab
 
 jobs:
   analyze:
