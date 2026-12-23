@@ -8,7 +8,6 @@ package internal
 import (
 	"context"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/gopxl/beep/v2"
@@ -26,8 +25,7 @@ type beepPlayer struct {
 }
 
 func prepareMusic(musicFile string, _ *zap.Logger) (player, error) {
-	// #nosec [G304] [-- Acceptable risk, for the CWE-22]
-	f, err := os.Open(musicFile)
+	f, err := openMusic(musicFile)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open the music: %w", err)
 	}

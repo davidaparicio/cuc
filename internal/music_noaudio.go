@@ -8,7 +8,6 @@ package internal
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"go.uber.org/zap"
 )
@@ -21,8 +20,7 @@ type silentPlayer struct {
 // backend needs CGO on this platform and this binary was built with
 // CGO_ENABLED=0, so a silent player is returned instead.
 func prepareMusic(musicFile string, logger *zap.Logger) (player, error) {
-	// #nosec [G304] [-- Acceptable risk, for the CWE-22]
-	f, err := os.Open(musicFile)
+	f, err := openMusic(musicFile)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open the music: %w", err)
 	}
