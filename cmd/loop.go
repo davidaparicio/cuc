@@ -20,6 +20,7 @@ var loopCmd = &cobra.Command{
 	Short: "Loop until desired HTTP status is reached",
 	Long: `CUC is CLI tool to check various HTTP status.
 It will loop until the desired HTTP status is reached.`,
+	Args:         cobra.NoArgs,
 	SilenceUsage: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg := config(true)

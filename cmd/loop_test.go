@@ -27,3 +27,12 @@ func TestLoopUsesBackoff(t *testing.T) {
 		t.Errorf("--backoff was ignored, got error: %v", err)
 	}
 }
+
+func TestArgumentsAreRejected(t *testing.T) {
+	for _, command := range []string{"loop", "version"} {
+		err := run(t, command, "https://www.example.org/")
+		if err == nil || !strings.Contains(err.Error(), "unknown command") {
+			t.Errorf("%s accepted an argument, got error: %v", command, err)
+		}
+	}
+}
