@@ -74,6 +74,10 @@ func CheckURL(ctx context.Context, cfg Config, logger *zap.Logger) error {
 
 func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) error {
 	client := &http.Client{Timeout: cfg.Timeout}
+	if cfg.HTTPCode >= http.StatusMultipleChoices && cfg.HTTPCode < http.StatusBadRequest {
+		// a redirect is expected: check it instead of following it
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
 	for attempt := 1; ; attempt++ {
 		code, err := check(ctx, client, cfg.URL, logger)
 		fields := []zap.Field{

@@ -167,3 +167,19 @@ func TestLoopSurvivesNetworkErrors(t *testing.T) {
 		t.Error("without loop, a network error must be returned")
 	}
 }
+
+func TestRedirects(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle("/old", http.RedirectHandler("/new", http.StatusMovedPermanently))
+	mux.HandleFunc("/new", func(http.ResponseWriter, *http.Request) {})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	// the redirect itself matches, and so does the page it leads to
+	for _, code := range []int{http.StatusMovedPermanently, http.StatusOK} {
+		cfg := Config{URL: srv.URL + "/old", HTTPCode: code}
+		if err := watch(testContext(t), cfg, &fakePlayer{}, zap.NewNop()); err != nil {
+			t.Errorf("expecting %d: %v", code, err)
+		}
+	}
+}
