@@ -5,8 +5,10 @@ package internal
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -46,16 +48,20 @@ func testContext(t *testing.T) context.Context {
 	return ctx
 }
 
-func TestMatchPlaysTheMusic(t *testing.T) {
+func TestMatchIsReported(t *testing.T) {
 	url, _ := newServer(t, http.StatusOK)
 	music := &fakePlayer{}
 	cfg := Config{URL: url, HTTPCode: http.StatusOK, Interval: tick}
+	out := &strings.Builder{}
 
-	if err := watch(testContext(t), cfg, music, zap.NewNop()); err != nil {
+	if err := watch(testContext(t), cfg, music, zap.NewNop(), out); err != nil {
 		t.Fatal(err)
 	}
 	if music.played != 1 {
 		t.Errorf("music played %d times, expected 1", music.played)
+	}
+	if !strings.Contains(out.String(), "returned 200, as expected") {
+		t.Errorf("the match was not reported: %q", out)
 	}
 }
 
@@ -91,7 +97,7 @@ func TestFirstCheckIsImmediate(t *testing.T) {
 	music := &fakePlayer{}
 	cfg := Config{URL: url, HTTPCode: http.StatusOK, Interval: time.Hour}
 
-	if err := watch(testContext(t), cfg, music, zap.NewNop()); err != nil {
+	if err := watch(testContext(t), cfg, music, zap.NewNop(), io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	if hits.Load() != 1 || music.played != 1 {
@@ -105,7 +111,7 @@ func TestLoopStopsAtTheFirstMatch(t *testing.T) {
 	cfg := Config{URL: url, HTTPCode: http.StatusOK, Interval: tick, Loop: true}
 	ctx := testContext(t)
 
-	if err := watch(ctx, cfg, music, zap.NewNop()); err != nil {
+	if err := watch(ctx, cfg, music, zap.NewNop(), io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	if ctx.Err() != nil {
@@ -121,7 +127,7 @@ func TestWithoutLoopChecksOnce(t *testing.T) {
 	music := &fakePlayer{}
 	cfg := Config{URL: url, HTTPCode: http.StatusOK, Interval: tick}
 
-	if err := watch(testContext(t), cfg, music, zap.NewNop()); err == nil {
+	if err := watch(testContext(t), cfg, music, zap.NewNop(), io.Discard); err == nil {
 		t.Error("an unexpected status must be an error")
 	}
 	if hits.Load() != 1 || music.played != 0 {
@@ -137,7 +143,7 @@ func TestTimeout(t *testing.T) {
 	cfg := Config{URL: srv.URL, HTTPCode: http.StatusOK, Timeout: tick}
 	ctx := testContext(t)
 
-	if err := watch(ctx, cfg, &fakePlayer{}, zap.NewNop()); err == nil {
+	if err := watch(ctx, cfg, &fakePlayer{}, zap.NewNop(), io.Discard); err == nil {
 		t.Error("a request without an answer must be an error")
 	}
 	if ctx.Err() != nil {
@@ -156,7 +162,7 @@ func TestLoopSurvivesNetworkErrors(t *testing.T) {
 	music := &fakePlayer{}
 	cfg := Config{URL: srv.URL, HTTPCode: http.StatusOK, Interval: tick, Loop: true}
 
-	if err := watch(testContext(t), cfg, music, zap.NewNop()); err != nil {
+	if err := watch(testContext(t), cfg, music, zap.NewNop(), io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	if music.played != 1 {
@@ -165,7 +171,7 @@ func TestLoopSurvivesNetworkErrors(t *testing.T) {
 
 	srv.Close()
 	cfg.Loop = false
-	if err := watch(testContext(t), cfg, music, zap.NewNop()); err == nil {
+	if err := watch(testContext(t), cfg, music, zap.NewNop(), io.Discard); err == nil {
 		t.Error("without loop, a network error must be returned")
 	}
 }
@@ -180,7 +186,7 @@ func TestRedirects(t *testing.T) {
 	// the redirect itself matches, and so does the page it leads to
 	for _, code := range []int{http.StatusMovedPermanently, http.StatusOK} {
 		cfg := Config{URL: srv.URL + "/old", HTTPCode: code}
-		if err := watch(testContext(t), cfg, &fakePlayer{}, zap.NewNop()); err != nil {
+		if err := watch(testContext(t), cfg, &fakePlayer{}, zap.NewNop(), io.Discard); err != nil {
 			t.Errorf("expecting %d: %v", code, err)
 		}
 	}
@@ -196,7 +202,7 @@ func TestInterruptDuringRequest(t *testing.T) {
 	music := &fakePlayer{}
 	cfg := Config{URL: srv.URL, HTTPCode: http.StatusOK, Interval: tick}
 
-	if err := watch(ctx, cfg, music, zap.NewNop()); err != nil {
+	if err := watch(ctx, cfg, music, zap.NewNop(), io.Discard); err != nil {
 		t.Errorf("an interruption is not an error: %v", err)
 	}
 	if music.played != 0 {

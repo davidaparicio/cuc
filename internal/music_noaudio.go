@@ -7,6 +7,7 @@ package internal
 
 import (
 	"context"
+	"fmt"
 	"os"
 
 	"go.uber.org/zap"
@@ -23,11 +24,9 @@ func prepareMusic(musicFile string, logger *zap.Logger) (player, error) {
 	// #nosec [G304] [-- Acceptable risk, for the CWE-22]
 	f, err := os.Open(musicFile)
 	if err != nil {
-		logger.Warn("Not possible to open the file", zap.String("os.Open err", err.Error()))
-		return nil, err
+		return nil, fmt.Errorf("cannot open the music: %w", err)
 	}
 	if err := f.Close(); err != nil {
-		logger.Warn("Not possible to close the file", zap.String("f.Close err", err.Error()))
 		return nil, err
 	}
 	logger.Warn("This build has no audio support (compiled with CGO_ENABLED=0): the cheer will be silent")
@@ -35,5 +34,5 @@ func prepareMusic(musicFile string, logger *zap.Logger) (player, error) {
 }
 
 func (p *silentPlayer) Play(context.Context) {
-	p.logger.Warn("Audio support unavailable in this build, skipping the jingle")
+	p.logger.Info("Audio support unavailable in this build, skipping the jingle")
 }

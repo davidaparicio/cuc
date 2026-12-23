@@ -7,6 +7,7 @@ package internal
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"time"
 
@@ -24,24 +25,21 @@ type beepPlayer struct {
 	buffer *beep.Buffer
 }
 
-func prepareMusic(musicFile string, logger *zap.Logger) (player, error) {
+func prepareMusic(musicFile string, _ *zap.Logger) (player, error) {
 	// #nosec [G304] [-- Acceptable risk, for the CWE-22]
 	f, err := os.Open(musicFile)
 	if err != nil {
-		logger.Warn("Not possible to open the file", zap.String("os.Open err", err.Error()))
-		return nil, err
+		return nil, fmt.Errorf("cannot open the music: %w", err)
 	}
 
 	streamer, format, err := mp3.Decode(f)
 	if err != nil {
-		logger.Warn("Not possible to decode the MP3 file", zap.String("mp3.Decode err", err.Error()))
-		return nil, err
+		return nil, fmt.Errorf("cannot decode the music: %w", err)
 	}
 
 	err = speaker.Init(format.SampleRate, format.SampleRate.N(time.Second/SpeakerRate))
 	if err != nil {
-		logger.Warn("Not possible to init the speaker", zap.String("speaker.Init err", err.Error()))
-		return nil, err
+		return nil, fmt.Errorf("cannot use the speaker: %w", err)
 	}
 
 	//https://github.com/faiface/beep/wiki/To-buffer,-or-not-to-buffer,-that-is-the-question
@@ -49,7 +47,6 @@ func prepareMusic(musicFile string, logger *zap.Logger) (player, error) {
 	buffer.Append(streamer)
 	err = streamer.Close()
 	if err != nil {
-		logger.Warn("Not possible to close the streamer", zap.String("streamer.Close err", err.Error()))
 		return nil, err
 	}
 	return &beepPlayer{buffer: buffer}, nil

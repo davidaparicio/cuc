@@ -48,7 +48,7 @@ If a concert ticket webpage is available (200), or not found (404).`,
 			internal.PrintVersion(cmd)
 			return nil
 		}
-		return internal.CheckURL(cmd.Context(), config(false), logger)
+		return internal.CheckURL(cmd.Context(), config(false), logger, cmd.OutOrStdout())
 	},
 }
 
@@ -95,7 +95,7 @@ func initConfig() {
 		zap.AddStacktrace(zapcore.FatalLevel),
 	}
 	if !verbose { // level "debug" is not allowed by existing core
-		zapOptions = append(zapOptions, zap.IncreaseLevel(zapcore.FatalLevel))
+		zapOptions = append(zapOptions, zap.IncreaseLevel(zapcore.WarnLevel))
 	}
 	l, err := zap.NewProduction(zapOptions...)
 	if err != nil {

@@ -25,6 +25,6 @@ It will loop until the desired HTTP status is reached.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg := config(true)
 		cfg.Interval = time.Duration(backoff) * time.Second
-		return internal.CheckURL(cmd.Context(), cfg, logger)
+		return internal.CheckURL(cmd.Context(), cfg, logger, cmd.OutOrStdout())
 	},
 }

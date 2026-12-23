@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -53,8 +54,9 @@ func (cfg Config) validate() error {
 	return nil
 }
 
-// CheckURL checks cfg.URL and plays the music when the status is the expected one.
-func CheckURL(ctx context.Context, cfg Config, logger *zap.Logger) error {
+// CheckURL checks cfg.URL. When the status is the expected one, it says so on out
+// and plays the music.
+func CheckURL(ctx context.Context, cfg Config, logger *zap.Logger, out io.Writer) error {
 	if err := cfg.validate(); err != nil {
 		return err
 	}
@@ -68,10 +70,10 @@ func CheckURL(ctx context.Context, cfg Config, logger *zap.Logger) error {
 	if err != nil {
 		return err
 	}
-	return watch(ctx, cfg, music, logger)
+	return watch(ctx, cfg, music, logger, out)
 }
 
-func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) error {
+func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger, out io.Writer) error {
 	client := &http.Client{Timeout: cfg.Timeout}
 	if cfg.HTTPCode >= http.StatusMultipleChoices && cfg.HTTPCode < http.StatusBadRequest {
 		// a redirect is expected: check it instead of following it
@@ -95,6 +97,7 @@ func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) er
 			logger.Warn("The check failed, it will be retried", append(fields, zap.Error(err))...)
 		case code == cfg.HTTPCode:
 			logger.Info("It's a match!", fields...)
+			fmt.Fprintf(out, "%s returned %d, as expected (attempt %d)\n", cfg.URL, code, attempt)
 			music.Play(ctx)
 			gracefulShutdown(ctx, logger)
 			return nil
