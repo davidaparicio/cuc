@@ -20,9 +20,8 @@ builds:
     # trims path
       - -trimpath
     ldflags:
-    # use commit date instead of current date as main.date
-    # only needed if you actually use those things in your main package, otherwise can be ignored.
-      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{ .CommitDate }}
+    # use commit date instead of current date, for reproducible builds
+      - -s -w -X github.com/davidaparicio/cuc/internal.Version=v{{ .Version }} -X github.com/davidaparicio/cuc/internal.GitCommit={{ .FullCommit }} -X github.com/davidaparicio/cuc/internal.BuildDate={{ .CommitDate }}
   # Cross-compiled without CGO. Windows keeps full audio support
   # (ebitengine/oto/v3 is pure Go there); the other targets fall back
   # to a silent player (internal/music_noaudio.go) but the URL checker
@@ -45,9 +44,24 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{ .CommitDate }}
+      - -s -w -X github.com/davidaparicio/cuc/internal.Version=v{{ .Version }} -X github.com/davidaparicio/cuc/internal.GitCommit={{ .FullCommit }} -X github.com/davidaparicio/cuc/internal.BuildDate={{ .CommitDate }}
+  # Static binary for the Docker image only: the scratch base has no libc or
+  # ALSA libraries, and a container has no sound card anyway.
+  - id: cuc-docker
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
+      - amd64
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/davidaparicio/cuc/internal.Version=v{{ .Version }} -X github.com/davidaparicio/cuc/internal.GitCommit={{ .FullCommit }} -X github.com/davidaparicio/cuc/internal.BuildDate={{ .CommitDate }}
 archives:
   - id: cuc
+    ids: [cuc-cgo, cuc-nocgo]
     name_template: >-
           {{ .ProjectName }}_
           {{- title .Os }}_
@@ -70,13 +84,17 @@ changelog:
 
 sboms:
   - artifacts: binary #archive
+    ids: [cuc-cgo, cuc-nocgo]
   - id: source # Two different sbom configurations need two different IDs
     artifacts: source
 
 dockers:
 - image_templates:
   - 'davidaparicio/cuc:{{ .Tag }}'
+  ids: [cuc-docker]
   dockerfile: Dockerfile
+  extra_files:
+  - assets/mp3/ubuntu_desktop_login.mp3
   build_flag_templates:
   - "--pull"
   - "--label=org.opencontainers.image.created={{.Date}}"

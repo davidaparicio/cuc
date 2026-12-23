@@ -38,7 +38,7 @@
 #                                                                              #
 # ---------------------------------------------------------------------------- #
 
-GORELEASER_FLAGS ?= --snapshot --clean
+GORELEASER_FLAGS ?= release --snapshot --clean --skip=sign,sbom
 all: compile check-format lint test
 
 # Variables and Settings
@@ -64,7 +64,7 @@ compile: mod ## Compile for the local architecture ⚙
 	-s -w \
 	-X '${PKG_LDFLAGS}.Version=$(version)' \
 	-X '${PKG_LDFLAGS}.BuildDate=$(DATE)' \
-	-X '${PKG_LDFLAGS}.Revision=$(COMMIT)'" \
+	-X '${PKG_LDFLAGS}.GitCommit=$(COMMIT)'" \
 	-o bin/$(target) .
 
 # -X 'main.Version=$(version)' \
@@ -81,7 +81,7 @@ run: ## Run the command with default values
 	-s -w \
 	-X '${PKG_LDFLAGS}.Version=$(version)' \
 	-X '${PKG_LDFLAGS}.BuildDate=$(DATE)' \
-	-X '${PKG_LDFLAGS}.Revision=$(COMMIT)'" \
+	-X '${PKG_LDFLAGS}.GitCommit=$(COMMIT)'" \
 	./main.go --url "http://neverssl.com/makeSSLgreatAgain" -c 404 -f "assets/mp3/ubuntu_desktop_login.mp3"
 
 .PHONY: version
@@ -91,12 +91,12 @@ version: ## Run the command to get the version
 	-s -w \
 	-X '${PKG_LDFLAGS}.Version=$(version)' \
 	-X '${PKG_LDFLAGS}.BuildDate=$(DATE)' \
-	-X '${PKG_LDFLAGS}.Revision=$(COMMIT)'" \
+	-X '${PKG_LDFLAGS}.GitCommit=$(COMMIT)'" \
 	./main.go version
 
 .PHONY: goreleaser
 goreleaser: ## Run goreleaser directly at the pinned version 🛠
-	go run github.com/goreleaser/goreleaser@v1.18.2 $(GORELEASER_FLAGS)
+	go run github.com/goreleaser/goreleaser/v2@v2.20.7 $(GORELEASER_FLAGS)
 
 .PHONY: mod
 mod: ## Go mod things
