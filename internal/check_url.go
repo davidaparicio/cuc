@@ -5,6 +5,7 @@ package internal
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"os/signal"
@@ -23,8 +24,18 @@ type Config struct {
 	Loop      bool
 }
 
+func (cfg Config) validate() error {
+	if cfg.Interval <= 0 {
+		return errors.New("the time between two checks must be at least 1 second")
+	}
+	return nil
+}
+
 // CheckURL checks cfg.URL and plays the music when the status is the expected one.
 func CheckURL(ctx context.Context, cfg Config, logger *zap.Logger) error {
+	if err := cfg.validate(); err != nil {
+		return err
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 

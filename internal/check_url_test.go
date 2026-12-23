@@ -58,3 +58,24 @@ func TestMatchPlaysTheMusic(t *testing.T) {
 		t.Errorf("music played %d times, expected 1", music.played)
 	}
 }
+
+func TestValidate(t *testing.T) {
+	valid := Config{URL: "https://www.example.com/", HTTPCode: http.StatusOK, Interval: time.Second}
+	if err := valid.validate(); err != nil {
+		t.Errorf("valid config rejected: %v", err)
+	}
+
+	tests := map[string]func(*Config){
+		"zero interval":     func(c *Config) { c.Interval = 0 },
+		"negative interval": func(c *Config) { c.Interval = -time.Second },
+	}
+	for name, change := range tests {
+		t.Run(name, func(t *testing.T) {
+			cfg := valid
+			change(&cfg)
+			if cfg.validate() == nil {
+				t.Errorf("config accepted: %+v", cfg)
+			}
+		})
+	}
+}
