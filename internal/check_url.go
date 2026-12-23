@@ -17,6 +17,12 @@ import (
 	"go.uber.org/zap"
 )
 
+// Range of the HTTP status codes.
+const (
+	MinHTTPCode = 100
+	MaxHTTPCode = 599
+)
+
 // Config describes what to check, and how.
 type Config struct {
 	URL       string
@@ -34,6 +40,9 @@ func (cfg Config) validate() error {
 	}
 	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("invalid URL %q: expected an http:// or https:// address", cfg.URL)
+	}
+	if cfg.HTTPCode < MinHTTPCode || cfg.HTTPCode > MaxHTTPCode {
+		return fmt.Errorf("invalid HTTP status code %d: expected %d to %d", cfg.HTTPCode, MinHTTPCode, MaxHTTPCode)
 	}
 	if cfg.Timeout <= 0 {
 		return errors.New("the timeout must be at least 1 second")

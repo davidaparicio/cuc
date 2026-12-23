@@ -69,6 +69,8 @@ func TestValidate(t *testing.T) {
 		"URL without scheme": func(c *Config) { c.URL = "www.example.com" },
 		"URL without host":   func(c *Config) { c.URL = "https://" },
 		"unsupported scheme": func(c *Config) { c.URL = "ftp://www.example.com/" },
+		"status too low":     func(c *Config) { c.HTTPCode = 99 },
+		"status too high":    func(c *Config) { c.HTTPCode = 600 },
 		"zero timeout":       func(c *Config) { c.Timeout = 0 },
 		"zero interval":      func(c *Config) { c.Interval = 0 },
 		"negative interval":  func(c *Config) { c.Interval = -time.Second },
