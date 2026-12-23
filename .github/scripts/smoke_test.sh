@@ -10,7 +10,7 @@ binary="$(jq -r '[.[] | select(.type == "Binary" and .extra.ID == "cuc-cgo")][0]
 
 check() {
   local output
-  output="$("$@" version 2>&1)" # cuc prints its version on stderr
+  output="$("$@" version)"
   echo "$output"
   grep -qF "$version" <<<"$output" || { echo "FAIL: $1 does not report version $version"; exit 1; }
   grep -qF "$commit" <<<"$output" || { echo "FAIL: $1 does not report commit $commit"; exit 1; }

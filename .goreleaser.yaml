@@ -93,8 +93,6 @@ dockers:
   - 'davidaparicio/cuc:{{ .Tag }}'
   ids: [cuc-docker]
   dockerfile: Dockerfile
-  extra_files:
-  - assets/mp3/ubuntu_desktop_login.mp3
   build_flag_templates:
   - "--pull"
   - "--label=org.opencontainers.image.created={{.Date}}"
