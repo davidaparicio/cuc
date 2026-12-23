@@ -24,14 +24,20 @@ jobs:
     
     steps:
       - name: Checkout Source
-        uses: actions/checkout@v3
-      - name: Run Gosec Security Scanner
-        uses: securego/gosec@v2.15.0 #master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # we let the report trigger content trigger a failure using the GitHub Security features.
-          args: '-no-fail -fmt sarif -out results.sarif ./...'
+          go-version: stable
+      # gosec runs on the runner, not in its own container, which lacks the
+      # ALSA headers needed to analyze the audio code
+      - name: Install ALSA headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Run Gosec Security Scanner
+        # we let the report trigger content trigger a failure using the GitHub Security features.
+        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -no-fail -fmt sarif -out results.sarif ./...
       - name: Upload SARIF file
-        uses: github/codeql-action/upload-sarif@v2
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           # Path to SARIF file relative to the root of the repository
           sarif_file: results.sarif

@@ -16,7 +16,7 @@ import (
 )
 
 func CheckURL(url, musicFile string, backoff, httpCode int, loop bool, logger *zap.Logger, cmd *cobra.Command) {
-	var attempt int = 1
+	attempt := 1
 	ctx, cancel := context.WithCancel(cmd.Root().Context())
 
 	// Graceful shutdown goroutine
