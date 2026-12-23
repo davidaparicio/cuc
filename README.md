@@ -74,7 +74,13 @@ If not,
 
 You need ```Go``` and all [dependencies](https://deps.dev/go/github.com%2Fdavidaparicio%2Fcuc/v0.0.0-20230313221521-d867c87d3847/dependencies)
 
-```CGO_ENABLED=1 go run ./main.go https://www.example.com/ loop --URL -s 10 -c 200 -f assets/mp3/ubuntu_dialog_info.mp3```
+Check a webpage once. The exit code is 0 if it answers with the expected status, and 1 otherwise:
+
+```CGO_ENABLED=1 go run . --url https://www.example.com/ -c 200```
+
+Check it every 10 seconds, until it answers with the expected status:
+
+```CGO_ENABLED=1 go run . loop --url https://www.example.com/ -b 10 -c 200 -f assets/mp3/ubuntu_dialog_info.mp3```
 
 For more information, you can see [examples here](EXAMPLES.md)
 

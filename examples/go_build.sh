@@ -9,8 +9,8 @@ PACKAGE="github.com/davidaparicio/cuc/internal"
 
 LDFLAGS="-s -w -X '${PACKAGE}.Version=${VERSION}' -X '${PACKAGE}.GitCommit=${GIT_COMMIT}' -X '${PACKAGE}.BuildDate=${BUILD_DATE}'"
 CGO_ENABLED=1
-TARGETOS="darwin" #GOOS=linux or GOOS=windows
-TARGETARCH="amd64" #go env 32bit: GOARCH=386
+TARGETOS="$(go env GOOS)" #darwin, linux or windows
+TARGETARCH="$(go env GOARCH)" #amd64, arm64...
 #echo ${LDFLAGS}
 
 #https://blog.alexellis.io/inject-build-time-vars-golang/
