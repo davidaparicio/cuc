@@ -14,7 +14,11 @@ FROM scratch
 #ENV PATH=/bin:/usr/local/bin/
 COPY --from=userland /etc/passwd /etc/passwd
 COPY --from=userland /etc/group /etc/group
+# Needed to verify HTTPS certificates
+COPY --from=userland /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --chown=nonroot:abc cuc /usr/local/bin/cuc
+# Default --musicFile, relative to the working directory
+COPY assets/mp3/ubuntu_desktop_login.mp3 /assets/mp3/ubuntu_desktop_login.mp3
 USER nonroot
-#WORKDIR /usr/local/bin/ # dist/${BuildID}_${BuildTarget}
+WORKDIR /
 ENTRYPOINT [ "/usr/local/bin/cuc" ]

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
 FuzzFUNC="Fuzz" #"FuzzReverse"
 CGO_ENABLED=1
@@ -29,7 +30,6 @@ echo "Finally, the security..."
 if ! command -v gosec &> /dev/null
 then
   echo "gosec required but it's not installed. Skipping."
-  exit
 else
   echo "Let's Gosec (Scan code vulnerabilities)"
   gosec ./...
@@ -40,7 +40,6 @@ if ! command -v govulncheck &> /dev/null
 then # https://go.dev/blog/vuln
   echo "govulncheck required but it's not installed. Skipping."
   echo "Can be install: go install golang.org/x/vuln/cmd/govulncheck@latest"
-  exit
 else
   echo "Let's Govulncheck (Scan code/pkg for known vulnerabilities)"
   govulncheck ./...

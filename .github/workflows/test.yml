@@ -1,0 +1,55 @@
+name: Tests
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+  workflow_call: # reused by the release workflow
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (CGO_ENABLED=${{ matrix.cgo }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 1: audio player (ALSA), 0: silent player
+        cgo: ['0', '1']
+    env:
+      CGO_ENABLED: ${{ matrix.cgo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - name: Install ALSA headers
+        if: matrix.cgo == '1'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - run: go vet ./...
+      - run: go test -coverpkg=./... -cover ./...
+      - name: Race detector (needs CGO)
+        if: matrix.cgo == '1'
+        run: go test -race ./...
+
+  package:
+    name: Release dry run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # GoReleaser needs the tags
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - name: Install ALSA headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Build every release artifact, publish nothing
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: '~> v2'
+          args: release --snapshot --clean --skip=sign,sbom
+      - name: Smoke test the binary and the Docker image
+        run: ./.github/scripts/smoke_test.sh
