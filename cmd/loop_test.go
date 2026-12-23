@@ -36,3 +36,12 @@ func TestArgumentsAreRejected(t *testing.T) {
 		}
 	}
 }
+
+func TestLoopHasNoVersionFlag(t *testing.T) {
+	// --backoff 0 is invalid: loop must not start, even if -v is accepted
+	t.Cleanup(func() { backoff = Backoff })
+	err := run(t, "loop", "-v", "--backoff", "0")
+	if err == nil || !strings.Contains(err.Error(), "unknown shorthand flag") {
+		t.Errorf("loop accepted -v, got error: %v", err)
+	}
+}

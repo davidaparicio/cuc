@@ -82,7 +82,7 @@ func init() {
 	rootCmd.PersistentFlags().IntVarP(&timeout, "timeout", "t", Timeout, "Timeout in seconds")
 	rootCmd.PersistentFlags().IntVarP(&httpCode, "httpCode", "c", HTTPCode, "HTTP Status Code from 100 to 599")
 	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "d", false, "Enables debug logging")
-	rootCmd.PersistentFlags().BoolVarP(&printVersion, "version", "v", false, "Print the version")
+	rootCmd.Flags().BoolVarP(&printVersion, "version", "v", false, "Print the version")
 
 	rootCmd.AddCommand(loopCmd)
 	loopCmd.PersistentFlags().IntVarP(&backoff, "backoff", "b", Backoff, "Backoff in seconds")
