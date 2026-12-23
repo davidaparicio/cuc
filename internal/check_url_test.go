@@ -60,12 +60,13 @@ func TestMatchPlaysTheMusic(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
-	valid := Config{URL: "https://www.example.com/", HTTPCode: http.StatusOK, Interval: time.Second}
+	valid := Config{URL: "https://www.example.com/", HTTPCode: http.StatusOK, Timeout: time.Second, Interval: time.Second, Loop: true}
 	if err := valid.validate(); err != nil {
 		t.Errorf("valid config rejected: %v", err)
 	}
 
 	tests := map[string]func(*Config){
+		"zero timeout":      func(c *Config) { c.Timeout = 0 },
 		"zero interval":     func(c *Config) { c.Interval = 0 },
 		"negative interval": func(c *Config) { c.Interval = -time.Second },
 	}
@@ -120,5 +121,21 @@ func TestWithoutLoopChecksOnce(t *testing.T) {
 	}
 	if hits.Load() != 1 || music.played != 0 {
 		t.Errorf("got %d checks and %d plays, expected 1 and 0", hits.Load(), music.played)
+	}
+}
+
+func TestTimeout(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
+	defer srv.Close()
+	defer close(release)
+	cfg := Config{URL: srv.URL, HTTPCode: http.StatusOK, Timeout: tick}
+	ctx := testContext(t)
+
+	if err := watch(ctx, cfg, &fakePlayer{}, zap.NewNop()); err == nil {
+		t.Error("a request without an answer must be an error")
+	}
+	if ctx.Err() != nil {
+		t.Error("the timeout was ignored")
 	}
 }

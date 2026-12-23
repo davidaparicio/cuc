@@ -20,13 +20,17 @@ import (
 type Config struct {
 	URL       string
 	MusicFile string
-	Interval  time.Duration // time between two checks
+	Timeout   time.Duration // time allowed for one request
+	Interval  time.Duration // time between two checks, in a loop
 	HTTPCode  int           // expected HTTP status code
 	Loop      bool          // check until the status matches, instead of once
 }
 
 func (cfg Config) validate() error {
-	if cfg.Interval <= 0 {
+	if cfg.Timeout <= 0 {
+		return errors.New("the timeout must be at least 1 second")
+	}
+	if cfg.Loop && cfg.Interval <= 0 {
 		return errors.New("the time between two checks must be at least 1 second")
 	}
 	return nil
@@ -61,8 +65,9 @@ func CheckURL(ctx context.Context, cfg Config, logger *zap.Logger) error {
 }
 
 func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) error {
+	client := &http.Client{Timeout: cfg.Timeout}
 	for attempt := 1; ; attempt++ {
-		code, err := check(ctx, cfg.URL, logger)
+		code, err := check(ctx, client, cfg.URL, logger)
 		if err != nil {
 			return err
 		}
@@ -92,8 +97,7 @@ func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) er
 	}
 }
 
-func check(ctx context.Context, url string, logger *zap.Logger) (statuscode int, err error) {
-	client := &http.Client{}
+func check(ctx context.Context, client *http.Client, url string, logger *zap.Logger) (statuscode int, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return 0, err

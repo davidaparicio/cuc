@@ -59,7 +59,7 @@ func config(loop bool) internal.Config {
 	return internal.Config{
 		URL:       url,
 		MusicFile: musicFile,
-		Interval:  time.Duration(timeout) * time.Second,
+		Timeout:   time.Duration(timeout) * time.Second,
 		HTTPCode:  httpCode,
 		Loop:      loop,
 	}
