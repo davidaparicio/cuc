@@ -10,6 +10,7 @@ import (
 )
 
 var helpOutput = `A very simple CLI tool to check various HTTP status.
+It checks once, and fails if the status is not the expected one.
 CUC can loop until the desired HTTP status is reached.
 For example:
 

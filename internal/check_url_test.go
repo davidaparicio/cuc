@@ -92,3 +92,33 @@ func TestFirstCheckIsImmediate(t *testing.T) {
 		t.Error("the first check waited for the interval")
 	}
 }
+
+func TestLoopStopsAtTheFirstMatch(t *testing.T) {
+	url, hits := newServer(t, http.StatusNotFound, http.StatusNotFound, http.StatusOK)
+	music := &fakePlayer{}
+	cfg := Config{URL: url, HTTPCode: http.StatusOK, Interval: tick, Loop: true}
+	ctx := testContext(t)
+
+	if err := watch(ctx, cfg, music, zap.NewNop()); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.Err() != nil {
+		t.Fatal("the loop did not stop at the match")
+	}
+	if hits.Load() != 3 || music.played != 1 {
+		t.Errorf("got %d checks and %d plays, expected 3 and 1", hits.Load(), music.played)
+	}
+}
+
+func TestWithoutLoopChecksOnce(t *testing.T) {
+	url, hits := newServer(t, http.StatusNotFound)
+	music := &fakePlayer{}
+	cfg := Config{URL: url, HTTPCode: http.StatusOK, Interval: tick}
+
+	if err := watch(testContext(t), cfg, music, zap.NewNop()); err == nil {
+		t.Error("an unexpected status must be an error")
+	}
+	if hits.Load() != 1 || music.played != 0 {
+		t.Errorf("got %d checks and %d plays, expected 1 and 0", hits.Load(), music.played)
+	}
+}

@@ -6,6 +6,7 @@ package internal
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
@@ -21,7 +22,7 @@ type Config struct {
 	MusicFile string
 	Interval  time.Duration // time between two checks
 	HTTPCode  int           // expected HTTP status code
-	Loop      bool
+	Loop      bool          // check until the status matches, instead of once
 }
 
 func (cfg Config) validate() error {
@@ -74,12 +75,12 @@ func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) er
 		if code == cfg.HTTPCode {
 			logger.Info("It's a match!", fields...)
 			music.Play()
-			if !cfg.Loop {
-				gracefulShutdown(ctx, logger)
-				return nil
-			}
-		} else {
-			logger.Info("Unmatch status code", fields...)
+			gracefulShutdown(ctx, logger)
+			return nil
+		}
+		logger.Info("Unmatch status code", fields...)
+		if !cfg.Loop {
+			return fmt.Errorf("%s returned %d, expected %d", cfg.URL, code, cfg.HTTPCode)
 		}
 
 		select {
