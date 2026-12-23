@@ -4,6 +4,8 @@ Copyright © 2023 David Aparicio david.aparicio@free.fr
 package cmd
 
 import (
+	"io"
+	"os"
 	"testing"
 
 	"github.com/davidaparicio/cuc/internal"
@@ -37,4 +39,30 @@ func TestVersionCMD(t *testing.T) {
 		},
 	}
 	internal.ExecuteSuite(t, tests)
+}
+
+func TestVersionGoesToStdout(t *testing.T) {
+	stdout := os.Stdout
+	t.Cleanup(func() { os.Stdout = stdout })
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+
+	rootCmd.SetOut(nil) // the default, unlike in the other tests
+	rootCmd.SetArgs([]string{versionCmd.Name()})
+	err = rootCmd.Execute()
+	w.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != versionOutput {
+		t.Errorf("unexpected stdout: %q", got)
+	}
 }
