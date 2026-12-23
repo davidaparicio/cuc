@@ -6,15 +6,10 @@ Copyright © 2023 David Aparicio david.aparicio@free.fr
 package internal
 
 import (
-	"context"
 	"fmt"
 
 	"go.uber.org/zap"
 )
-
-type silentPlayer struct {
-	logger *zap.Logger
-}
 
 // prepareMusic only validates that the MP3 file is readable: the audio
 // backend needs CGO on this platform and this binary was built with
@@ -29,8 +24,4 @@ func prepareMusic(musicFile string, logger *zap.Logger) (player, error) {
 	}
 	logger.Warn("This build has no audio support (compiled with CGO_ENABLED=0): the cheer will be silent")
 	return &silentPlayer{logger: logger}, nil
-}
-
-func (p *silentPlayer) Play(context.Context) {
-	p.logger.Info("Audio support unavailable in this build, skipping the jingle")
 }

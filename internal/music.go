@@ -18,13 +18,15 @@ import (
 
 const (
 	SpeakerRate = 10
+	// time allowed to start the playback, in addition to the length of the sound
+	playGrace = 2 * time.Second
 )
 
 type beepPlayer struct {
 	buffer *beep.Buffer
 }
 
-func prepareMusic(musicFile string, _ *zap.Logger) (player, error) {
+func prepareMusic(musicFile string, logger *zap.Logger) (player, error) {
 	f, err := openMusic(musicFile)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open the music: %w", err)
@@ -36,8 +38,13 @@ func prepareMusic(musicFile string, _ *zap.Logger) (player, error) {
 	}
 
 	err = speaker.Init(format.SampleRate, format.SampleRate.N(time.Second/SpeakerRate))
+	if err == nil {
+		// Init does not report a missing sound card, but the next call does
+		err = speaker.Resume()
+	}
 	if err != nil {
-		return nil, fmt.Errorf("cannot use the speaker: %w", err)
+		logger.Warn("Not possible to use the speaker: the cheer will be silent", zap.Error(err))
+		return &silentPlayer{logger: logger}, nil
 	}
 
 	//https://github.com/faiface/beep/wiki/To-buffer,-or-not-to-buffer,-that-is-the-question
@@ -60,5 +67,7 @@ func (p *beepPlayer) Play(ctx context.Context) {
 	case <-done:
 	case <-ctx.Done():
 		speaker.Clear()
+	case <-time.After(p.buffer.Format().SampleRate.D(p.buffer.Len()) + playGrace):
+		// the sound card stopped answering
 	}
 }

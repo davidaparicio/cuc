@@ -10,15 +10,26 @@ import (
 	"os"
 
 	"github.com/davidaparicio/cuc/assets"
+	"go.uber.org/zap"
 )
 
 // player plays the cheering jingle when a check matches the expected
 // HTTP status code. The real implementation needs an audio backend
 // (CGO on Linux/macOS, pure Go on Windows); builds without one get a
-// silent no-op player so cross-compiled binaries still work.
+// silent no-op player so cross-compiled binaries still work, and so do
+// machines without a sound card.
 type player interface {
 	// Play plays the jingle and blocks until it finishes or ctx is done.
 	Play(ctx context.Context)
+}
+
+// silentPlayer replaces the real player when there is no way to play a sound.
+type silentPlayer struct {
+	logger *zap.Logger
+}
+
+func (p *silentPlayer) Play(context.Context) {
+	p.logger.Info("No audio, skipping the jingle")
 }
 
 // openMusic opens musicFile, or the embedded sound if it is empty.
