@@ -92,8 +92,6 @@ func init() {
 
 func initConfig() {
 	zapOptions := []zap.Option{
-		// skip the first caller, which is typically the logger's own function
-		zap.AddCallerSkip(1),
 		zap.AddStacktrace(zapcore.FatalLevel),
 	}
 	if !verbose { // level "debug" is not allowed by existing core
