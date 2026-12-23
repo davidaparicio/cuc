@@ -65,6 +65,7 @@ func (p *beepPlayer) Play(ctx context.Context) {
 	})))
 	select {
 	case <-done:
+		time.Sleep(time.Second / SpeakerRate) // the last samples are still in the buffer
 	case <-ctx.Done():
 		speaker.Clear()
 	case <-time.After(p.buffer.Format().SampleRate.D(p.buffer.Len()) + playGrace):
