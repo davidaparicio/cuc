@@ -22,7 +22,7 @@ const (
 // fakePlayer counts how many times the music was played.
 type fakePlayer struct{ played int }
 
-func (p *fakePlayer) Play() { p.played++ }
+func (p *fakePlayer) Play(context.Context) { p.played++ }
 
 // newServer answers each request with the next status code, then repeats the last one.
 func newServer(t *testing.T, codes ...int) (url string, hits *atomic.Int32) {
@@ -183,5 +183,23 @@ func TestRedirects(t *testing.T) {
 		if err := watch(testContext(t), cfg, &fakePlayer{}, zap.NewNop()); err != nil {
 			t.Errorf("expecting %d: %v", code, err)
 		}
+	}
+}
+
+func TestInterruptDuringRequest(t *testing.T) {
+	ctx, cancel := context.WithCancel(testContext(t))
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		cancel()
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	music := &fakePlayer{}
+	cfg := Config{URL: srv.URL, HTTPCode: http.StatusOK, Interval: tick}
+
+	if err := watch(ctx, cfg, music, zap.NewNop()); err != nil {
+		t.Errorf("an interruption is not an error: %v", err)
+	}
+	if music.played != 0 {
+		t.Error("the music was played after an interruption")
 	}
 }

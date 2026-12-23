@@ -58,21 +58,11 @@ func CheckURL(ctx context.Context, cfg Config, logger *zap.Logger) error {
 	if err := cfg.validate(); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
-	// Graceful shutdown goroutine
-	go func() {
-		sigquit := make(chan os.Signal, 1)
-		// POSIX: Ctrl-c (usually) sends the SIGINT signal
-		// syscall.SIGTERM usual signal for termination
-		// and default one for docker containers, which is also used by kubernetes
-		signal.Notify(sigquit, os.Interrupt, syscall.SIGTERM)
-		sig := <-sigquit
-
-		logger.Info("Caught the following signal", zap.String("signal", sig.String()))
-		cancel()
-	}()
+	// POSIX: Ctrl-c (usually) sends the SIGINT signal
+	// syscall.SIGTERM usual signal for termination
+	// and default one for docker containers, which is also used by kubernetes
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	music, err := prepareMusic(cfg.MusicFile, logger)
 	if err != nil {
@@ -96,13 +86,16 @@ func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) er
 			zap.String("url", cfg.URL),
 		}
 		switch {
+		case ctx.Err() != nil: // interrupted during the request
+			gracefulShutdown(ctx, logger)
+			return nil
 		case err != nil && !cfg.Loop:
 			return err
 		case err != nil:
 			logger.Warn("The check failed, it will be retried", append(fields, zap.Error(err))...)
 		case code == cfg.HTTPCode:
 			logger.Info("It's a match!", fields...)
-			music.Play()
+			music.Play(ctx)
 			gracefulShutdown(ctx, logger)
 			return nil
 		case !cfg.Loop:

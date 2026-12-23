@@ -6,6 +6,7 @@ Copyright © 2023 David Aparicio david.aparicio@free.fr
 package internal
 
 import (
+	"context"
 	"os"
 
 	"go.uber.org/zap"
@@ -33,6 +34,6 @@ func prepareMusic(musicFile string, logger *zap.Logger) (player, error) {
 	return &silentPlayer{logger: logger}, nil
 }
 
-func (p *silentPlayer) Play() {
+func (p *silentPlayer) Play(context.Context) {
 	p.logger.Warn("Audio support unavailable in this build, skipping the jingle")
 }

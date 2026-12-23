@@ -6,6 +6,7 @@ Copyright © 2023 David Aparicio david.aparicio@free.fr
 package internal
 
 import (
+	"context"
 	"os"
 	"time"
 
@@ -54,11 +55,15 @@ func prepareMusic(musicFile string, logger *zap.Logger) (player, error) {
 	return &beepPlayer{buffer: buffer}, nil
 }
 
-func (p *beepPlayer) Play() {
-	done := make(chan bool)
+func (p *beepPlayer) Play(ctx context.Context) {
+	done := make(chan struct{})
 	music := p.buffer.Streamer(0, p.buffer.Len())
 	speaker.Play(beep.Seq(music, beep.Callback(func() {
-		done <- true
+		close(done)
 	})))
-	<-done
+	select {
+	case <-done:
+	case <-ctx.Done():
+		speaker.Clear()
+	}
 }
