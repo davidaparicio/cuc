@@ -60,43 +60,35 @@ func CheckURL(ctx context.Context, cfg Config, logger *zap.Logger) error {
 }
 
 func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) error {
-	attempt := 1
-	ticker := time.NewTicker(cfg.Interval)
-	defer ticker.Stop()
-	breaking := false
-	for !breaking {
+	for attempt := 1; ; attempt++ {
+		code, err := check(ctx, cfg.URL, logger)
+		if err != nil {
+			return err
+		}
+		fields := []zap.Field{
+			zap.Int("attempt", attempt),
+			zap.Int("statuscode", code),
+			zap.Duration("backoff", cfg.Interval),
+			zap.String("url", cfg.URL),
+		}
+		if code == cfg.HTTPCode {
+			logger.Info("It's a match!", fields...)
+			music.Play()
+			if !cfg.Loop {
+				gracefulShutdown(ctx, logger)
+				return nil
+			}
+		} else {
+			logger.Info("Unmatch status code", fields...)
+		}
+
 		select {
-		case <-ticker.C:
-			code, err := check(ctx, cfg.URL, logger)
-			if err != nil {
-				return err
-			}
-			if code == cfg.HTTPCode {
-				logger.Info("It's a match!",
-					zap.Int("attempt", attempt),
-					zap.Int("statuscode", code),
-					zap.Duration("backoff", cfg.Interval),
-					zap.String("url", cfg.URL),
-				)
-				music.Play()
-				if !cfg.Loop {
-					breaking = true
-				}
-			} else {
-				logger.Info("Unmatch status code",
-					zap.Int("attempt", attempt),
-					zap.Int("statuscode", code),
-					zap.Duration("backoff", cfg.Interval),
-					zap.String("url", cfg.URL),
-				)
-			}
-			attempt++
+		case <-time.After(cfg.Interval):
 		case <-ctx.Done():
-			breaking = true
+			gracefulShutdown(ctx, logger)
+			return nil
 		}
 	}
-	gracefulShutdown(ctx, logger)
-	return nil
 }
 
 func check(ctx context.Context, url string, logger *zap.Logger) (statuscode int, err error) {

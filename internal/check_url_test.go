@@ -39,9 +39,9 @@ func newServer(t *testing.T, codes ...int) (url string, hits *atomic.Int32) {
 	return srv.URL, hits
 }
 
-func testContext(t *testing.T, timeout time.Duration) context.Context {
+func testContext(t *testing.T) context.Context {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), deadline)
 	t.Cleanup(cancel)
 	return ctx
 }
@@ -51,7 +51,7 @@ func TestMatchPlaysTheMusic(t *testing.T) {
 	music := &fakePlayer{}
 	cfg := Config{URL: url, HTTPCode: http.StatusOK, Interval: tick}
 
-	if err := watch(testContext(t, deadline), cfg, music, zap.NewNop()); err != nil {
+	if err := watch(testContext(t), cfg, music, zap.NewNop()); err != nil {
 		t.Fatal(err)
 	}
 	if music.played != 1 {
@@ -77,5 +77,18 @@ func TestValidate(t *testing.T) {
 				t.Errorf("config accepted: %+v", cfg)
 			}
 		})
+	}
+}
+
+func TestFirstCheckIsImmediate(t *testing.T) {
+	url, hits := newServer(t, http.StatusOK)
+	music := &fakePlayer{}
+	cfg := Config{URL: url, HTTPCode: http.StatusOK, Interval: time.Hour}
+
+	if err := watch(testContext(t), cfg, music, zap.NewNop()); err != nil {
+		t.Fatal(err)
+	}
+	if hits.Load() != 1 || music.played != 1 {
+		t.Error("the first check waited for the interval")
 	}
 }
