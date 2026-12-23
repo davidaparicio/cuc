@@ -42,7 +42,7 @@ GORELEASER_FLAGS ?= release --snapshot --clean --skip=sign,sbom
 all: compile check-format lint test
 
 # Variables and Settings
-version     ?=  $(shell git name-rev --tags --name-only $(shell git rev-parse HEAD))# 0.0.1
+version     ?=  $(shell git describe --tags --always)
 target      ?=  cuc
 org         ?=  davidaparicio
 authorname  ?=  David Aparicio # The CUC Authors

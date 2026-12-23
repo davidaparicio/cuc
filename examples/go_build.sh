@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-VERSION=$(git name-rev --tags --name-only "$(git rev-parse HEAD)")
+VERSION=$(git describe --tags --always)
 GIT_COMMIT=$(git rev-list -1 HEAD)
 BUILD_DATE=$(date)
 PACKAGE="github.com/davidaparicio/cuc/internal"
