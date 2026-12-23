@@ -18,7 +18,8 @@ var loopCmd = &cobra.Command{
 	Short: "Loop until desired HTTP status is reached",
 	Long: `CUC is CLI tool to check various HTTP status.
 It will loop until the desired HTTP status is reached.`,
-	Run: func(cmd *cobra.Command, args []string) {
-		internal.CheckURL(url, musicFile, timeout, httpCode, true, logger, cmd)
+	SilenceUsage: true,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return internal.CheckURL(cmd.Context(), config(true), logger)
 	},
 }

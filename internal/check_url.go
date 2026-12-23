@@ -11,16 +11,25 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 )
 
-func CheckURL(url, musicFile string, backoff, httpCode int, loop bool, logger *zap.Logger, cmd *cobra.Command) {
-	attempt := 1
-	ctx, cancel := context.WithCancel(cmd.Root().Context())
+// Config describes what to check, and how.
+type Config struct {
+	URL       string
+	MusicFile string
+	Interval  time.Duration // time between two checks
+	HTTPCode  int           // expected HTTP status code
+	Loop      bool
+}
+
+// CheckURL checks cfg.URL and plays the music when the status is the expected one.
+func CheckURL(ctx context.Context, cfg Config, logger *zap.Logger) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 
 	// Graceful shutdown goroutine
-	go func(context.CancelFunc) {
+	go func() {
 		sigquit := make(chan os.Signal, 1)
 		// POSIX: Ctrl-c (usually) sends the SIGINT signal
 		// syscall.SIGTERM usual signal for termination
@@ -30,44 +39,44 @@ func CheckURL(url, musicFile string, backoff, httpCode int, loop bool, logger *z
 
 		logger.Info("Caught the following signal", zap.String("signal", sig.String()))
 		cancel()
-	}(cancel)
+	}()
 
-	music, err := prepareMusic(musicFile, logger)
+	music, err := prepareMusic(cfg.MusicFile, logger)
 	if err != nil {
-		logger.Fatal("Unexpected error while executing command:",
-			zap.String("prepareMusic err", err.Error()))
-		return
+		return err
 	}
+	return watch(ctx, cfg, music, logger)
+}
 
-	duration := time.Duration(backoff) * time.Second
-	ticker := time.NewTicker(duration)
+func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) error {
+	attempt := 1
+	ticker := time.NewTicker(cfg.Interval)
+	defer ticker.Stop()
 	breaking := false
 	for !breaking {
 		select {
 		case <-ticker.C:
-			code, err := check(url, logger, ctx)
+			code, err := check(ctx, cfg.URL, logger)
 			if err != nil {
-				logger.Fatal("Unexpected error while executing command:",
-					zap.String("check err", err.Error()))
-				return
+				return err
 			}
-			if code == httpCode {
+			if code == cfg.HTTPCode {
 				logger.Info("It's a match!",
 					zap.Int("attempt", attempt),
 					zap.Int("statuscode", code),
-					zap.Duration("backoff", duration),
-					zap.String("url", url),
+					zap.Duration("backoff", cfg.Interval),
+					zap.String("url", cfg.URL),
 				)
 				music.Play()
-				if !loop {
+				if !cfg.Loop {
 					breaking = true
 				}
 			} else {
 				logger.Info("Unmatch status code",
 					zap.Int("attempt", attempt),
 					zap.Int("statuscode", code),
-					zap.Duration("backoff", duration),
-					zap.String("url", url),
+					zap.Duration("backoff", cfg.Interval),
+					zap.String("url", cfg.URL),
 				)
 			}
 			attempt++
@@ -75,26 +84,20 @@ func CheckURL(url, musicFile string, backoff, httpCode int, loop bool, logger *z
 			breaking = true
 		}
 	}
-	gracefulShutdown(logger, ctx)
+	gracefulShutdown(ctx, logger)
+	return nil
 }
 
-func check(url string, logger *zap.Logger, ctx context.Context) (statuscode int, err error) {
-	var resp *http.Response
+func check(ctx context.Context, url string, logger *zap.Logger) (statuscode int, err error) {
 	client := &http.Client{}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
-		logger.Fatal("Unexpected error while executing command:",
-			zap.String("http.NewRequestWithContext err", err.Error()))
-		return http.StatusInternalServerError, err
+		return 0, err
 	}
-	resp, err = client.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
-		logger.Fatal("Unexpected error while executing command:",
-			zap.String("client.Do err", err.Error()))
-		return http.StatusInternalServerError, err
+		return 0, err
 	}
-	// To avoid this error panic: runtime error: invalid memory address or nil pointer dereference
-	// [signal SIGSEGV: segmentation violation code=0x1 addr=0x10 pc=0x1002f8e34]
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
 			logger.Info("Error closing the http.NewRequest.body:", zap.Error(err))
@@ -103,7 +106,7 @@ func check(url string, logger *zap.Logger, ctx context.Context) (statuscode int,
 	return resp.StatusCode, nil
 }
 
-func gracefulShutdown(logger *zap.Logger, ctx context.Context) {
+func gracefulShutdown(ctx context.Context, logger *zap.Logger) {
 	if ctx.Err() == nil {
 		logger.Info("Graceful shutdown..")
 	} else {

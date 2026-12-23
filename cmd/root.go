@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"syscall"
+	"time"
 
 	"github.com/davidaparicio/cuc/internal"
 	"github.com/spf13/cobra"
@@ -42,13 +43,25 @@ CUC can loop until the desired HTTP status is reached.
 For example:
 
 If a concert ticket webpage is available (200), or not found (404).`,
-	Run: func(cmd *cobra.Command, args []string) {
+	SilenceUsage: true,
+	RunE: func(cmd *cobra.Command, args []string) error {
 		if printVersion {
 			internal.PrintVersion(cmd)
-		} else {
-			internal.CheckURL(url, musicFile, timeout, httpCode, false, logger, cmd)
+			return nil
 		}
+		return internal.CheckURL(cmd.Context(), config(false), logger)
 	},
+}
+
+// config gathers the flags.
+func config(loop bool) internal.Config {
+	return internal.Config{
+		URL:       url,
+		MusicFile: musicFile,
+		Interval:  time.Duration(timeout) * time.Second,
+		HTTPCode:  httpCode,
+		Loop:      loop,
+	}
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
