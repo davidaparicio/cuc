@@ -66,9 +66,12 @@ func TestValidate(t *testing.T) {
 	}
 
 	tests := map[string]func(*Config){
-		"zero timeout":      func(c *Config) { c.Timeout = 0 },
-		"zero interval":     func(c *Config) { c.Interval = 0 },
-		"negative interval": func(c *Config) { c.Interval = -time.Second },
+		"URL without scheme": func(c *Config) { c.URL = "www.example.com" },
+		"URL without host":   func(c *Config) { c.URL = "https://" },
+		"unsupported scheme": func(c *Config) { c.URL = "ftp://www.example.com/" },
+		"zero timeout":       func(c *Config) { c.Timeout = 0 },
+		"zero interval":      func(c *Config) { c.Interval = 0 },
+		"negative interval":  func(c *Config) { c.Interval = -time.Second },
 	}
 	for name, change := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -137,5 +140,30 @@ func TestTimeout(t *testing.T) {
 	}
 	if ctx.Err() != nil {
 		t.Error("the timeout was ignored")
+	}
+}
+
+func TestLoopSurvivesNetworkErrors(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		if hits.Add(1) < 3 {
+			panic(http.ErrAbortHandler) // closes the connection without an answer
+		}
+	}))
+	defer srv.Close()
+	music := &fakePlayer{}
+	cfg := Config{URL: srv.URL, HTTPCode: http.StatusOK, Interval: tick, Loop: true}
+
+	if err := watch(testContext(t), cfg, music, zap.NewNop()); err != nil {
+		t.Fatal(err)
+	}
+	if music.played != 1 {
+		t.Error("the loop did not reach the match")
+	}
+
+	srv.Close()
+	cfg.Loop = false
+	if err := watch(testContext(t), cfg, music, zap.NewNop()); err == nil {
+		t.Error("without loop, a network error must be returned")
 	}
 }

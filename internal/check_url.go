@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -27,6 +28,13 @@ type Config struct {
 }
 
 func (cfg Config) validate() error {
+	u, err := url.Parse(cfg.URL)
+	if err != nil {
+		return err
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("invalid URL %q: expected an http:// or https:// address", cfg.URL)
+	}
 	if cfg.Timeout <= 0 {
 		return errors.New("the timeout must be at least 1 second")
 	}
@@ -68,24 +76,26 @@ func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) er
 	client := &http.Client{Timeout: cfg.Timeout}
 	for attempt := 1; ; attempt++ {
 		code, err := check(ctx, client, cfg.URL, logger)
-		if err != nil {
-			return err
-		}
 		fields := []zap.Field{
 			zap.Int("attempt", attempt),
 			zap.Int("statuscode", code),
 			zap.Duration("backoff", cfg.Interval),
 			zap.String("url", cfg.URL),
 		}
-		if code == cfg.HTTPCode {
+		switch {
+		case err != nil && !cfg.Loop:
+			return err
+		case err != nil:
+			logger.Warn("The check failed, it will be retried", append(fields, zap.Error(err))...)
+		case code == cfg.HTTPCode:
 			logger.Info("It's a match!", fields...)
 			music.Play()
 			gracefulShutdown(ctx, logger)
 			return nil
-		}
-		logger.Info("Unmatch status code", fields...)
-		if !cfg.Loop {
+		case !cfg.Loop:
 			return fmt.Errorf("%s returned %d, expected %d", cfg.URL, code, cfg.HTTPCode)
+		default:
+			logger.Info("Unmatch status code", fields...)
 		}
 
 		select {
@@ -97,8 +107,8 @@ func watch(ctx context.Context, cfg Config, music player, logger *zap.Logger) er
 	}
 }
 
-func check(ctx context.Context, client *http.Client, url string, logger *zap.Logger) (statuscode int, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
+func check(ctx context.Context, client *http.Client, target string, logger *zap.Logger) (statuscode int, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
 	if err != nil {
 		return 0, err
 	}
